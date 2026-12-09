@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VPN OpenVPN</title>
+<style>
+:root{--bg:#050d1c;--panel:#0a1a33;--line:#1e3a5f;--cyan:#38bdf8;--teal:#5eead4;--violet:#a78bfa;--amber:#fbbf24;--red:#f87171;--txt:#e6f1ff;--mut:#8fb3d9}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(ellipse at 50% 0%,#0d2a4d 0%,var(--bg) 60%);color:var(--txt);font-family:Inter,system-ui,sans-serif;min-height:100vh}
+header{padding:28px 20px 8px;text-align:center}
+h1{font-size:clamp(22px,4vw,36px);font-weight:800;letter-spacing:-.01em}
+h1 span{color:var(--teal)}
+.sub{color:var(--mut);margin-top:6px;font-size:15px}
+.wrap{max-width:1180px;margin:0 auto;padding:16px;display:grid;grid-template-columns:1fr 340px;gap:16px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+.stage{background:rgba(10,26,51,.7);border:1px solid var(--line);border-radius:18px;padding:12px;position:relative;overflow:hidden}
+.stage:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(56,189,248,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.05) 1px,transparent 1px);background-size:32px 32px;pointer-events:none}
+svg{width:100%;height:auto;display:block;position:relative}
+.node{cursor:pointer}
+.node rect{transition:stroke .2s,filter .2s}
+.node:hover rect.box,.node.sel rect.box{stroke:#fff;filter:drop-shadow(0 0 10px rgba(56,189,248,.8))}
+.node.off{opacity:.25}
+.node.off text{text-decoration:line-through}
+.lbl{fill:var(--txt);font-weight:700;font-size:17px}
+.sm{fill:var(--mut);font-size:12.5px}
+.zone{fill:none;stroke-dasharray:8 6;stroke-width:2}
+.flow{fill:none;stroke-width:2.5;stroke-dasharray:7 7;opacity:.55}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;position:relative}
+button{background:#0e2a4c;color:var(--txt);border:1px solid var(--cyan);border-radius:10px;padding:10px 14px;font:600 14px Inter,system-ui,sans-serif;cursor:pointer;transition:.15s}
+button:hover{background:#13396a}
+button.on{background:var(--cyan);color:#04121f}
+button:disabled{opacity:.5;cursor:wait}
+.narr{margin-top:12px;min-height:58px;background:#071528;border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.45;position:relative}
+aside{background:rgba(10,26,51,.8);border:1px solid var(--line);border-radius:18px;padding:18px}
+aside h2{font-size:20px;margin-bottom:4px}
+aside .tag{display:inline-block;font-size:12px;color:#04121f;background:var(--teal);border-radius:6px;padding:2px 8px;margin-bottom:10px}
+aside p{color:#cfe3ff;font-size:14.5px;line-height:1.5;margin:8px 0}
+aside ul{padding-left:18px;color:#cfe3ff;font-size:14px;line-height:1.55}
+pre{background:#030b17;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;color:#a5f3fc;overflow:auto;margin-top:10px;white-space:pre-wrap}
+.gauge{height:10px;background:#071528;border-radius:6px;overflow:hidden;margin:4px 0 10px;border:1px solid var(--line)}
+.gauge i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--amber));transition:width 1s}
+footer{text-align:center;color:var(--mut);font-size:13px;padding:18px}
+footer a{color:var(--cyan)}
+.ic{width:15px;height:15px;vertical-align:-3px;margin-right:7px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}</style>
+</head>
+<body>
+<header>
+ <h1>VPN OpenVPN avec PKI <span>· démo interactive</span></h1>
+ <div class="sub">Clique sur un composant pour le comprendre, ou lance un scénario.</div>
+</header>
+<div class="wrap">
+ <div>
+  <div class="stage">
+   <svg id="svg" viewBox="0 55 820 440">
+    <defs><filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<rect id="z-pub" x="10" y="70" width="420" height="300" rx="14" class="zone" fill="none" stroke="#38bdf8" stroke-width="2"/>
+<text x="26" y="94" style="fill:#38bdf8;font-weight:700;font-size:15px">réseau externe</text>
+<rect id="z-priv" x="440" y="70" width="370" height="300" rx="14" class="zone" fill="none" stroke="#5eead4" stroke-width="2"/>
+<text x="456" y="94" style="fill:#5eead4;font-weight:700;font-size:15px">réseau interne 192.168.56.0/24</text>
+<path id="p-http" class="flow" stroke="#f87171" d="M160 185 H250"/>
+<path id="p-ping" class="flow" stroke="#f87171" d="M160 215 C 330 300, 470 300, 560 215" style="opacity:0"/>
+<path id="p-vpn" class="flow" stroke="#a78bfa" d="M160 245 H250"/>
+<path id="p-in" class="flow" stroke="#5eead4" d="M470 245 H560"/>
+<path id="p-sniff" class="flow" stroke="#f87171" d="M205 190 V300" style="opacity:0"/>
+<path id="p-cert" class="flow" stroke="#fbbf24" d="M360 330 V390 H90 V270" style="opacity:0"/>
+<g class="node" data-k="cli" id="n-cli" transform="translate(20,140)">
+<rect class="box" width="140" height="130" rx="12" fill="#0e2a4c" stroke="#38bdf8" stroke-width="1.5"/>
+<text x="16" y="30" text-anchor="start" class="lbl" style="fill:#e6f1ff">VM Client</text>
+<text x="16" y="52" text-anchor="start" class="sm">Debian 12</text>
+<text x="16" y="71" text-anchor="start" class="sm">openvpn</text>
+<text x="16" y="90" text-anchor="start" class="sm">tun0 : 10.8.0.x</text>
+</g>
+<g class="node" data-k="sniff" id="n-sniff" transform="translate(148,300)">
+<rect class="box" width="100" height="60" rx="12" fill="#2a0b10" stroke="#f87171" stroke-width="1.5"/>
+<text x="50.0" y="30" text-anchor="middle" class="lbl" style="fill:#fecaca">Wireshark</text>
+<text x="50.0" y="52" text-anchor="middle" class="sm">écoute</text>
+</g>
+<g class="node" data-k="secure" id="n-secure" transform="translate(250,110)">
+<rect class="box" width="220" height="220" rx="12" fill="#0e2a4c" stroke="#38bdf8" stroke-width="1.5"/>
+<text x="16" y="30" text-anchor="start" class="lbl" style="fill:#e6f1ff">Secure (serveur VPN)</text>
+<text x="16" y="52" text-anchor="start" class="sm">OpenVPN 2.6 · UDP 1194</text>
+<text x="16" y="71" text-anchor="start" class="sm">dev tun (mode routé)</text>
+<text x="16" y="90" text-anchor="start" class="sm">réseau VPN 10.8.0.0/24</text>
+<text x="16" y="109" text-anchor="start" class="sm">push route 192.168.56.0/24</text>
+<text x="16" y="128" text-anchor="start" class="sm" style="fill:#fde68a">PKI easy-rsa :</text>
+<text x="16" y="147" text-anchor="start" class="sm" style="fill:#fde68a">CA, certificats serveur</text>
+<text x="16" y="166" text-anchor="start" class="sm" style="fill:#fde68a">et clients</text>
+</g>
+<g class="node" data-k="serveur" id="n-serveur" transform="translate(560,110)">
+<rect class="box" width="240" height="220" rx="12" fill="#0e2a4c" stroke="#38bdf8" stroke-width="1.5"/>
+<text x="16" y="30" text-anchor="start" class="lbl" style="fill:#e6f1ff">Serveur</text>
+<text x="16" y="52" text-anchor="start" class="sm">192.168.56.52</text>
+<text x="16" y="71" text-anchor="start" class="sm">site web interne</text>
+<text x="16" y="90" text-anchor="start" class="sm">injoignable sans VPN</text>
+<text x="16" y="109" text-anchor="start" class="sm" style="fill:#5eead4">ping : TTL 63 via le VPN</text>
+</g>
+<text id="m-clear" x="330" y="420" text-anchor="middle" style="fill:#fca5a5;font-size:14px;font-weight:400;opacity:0" data-icon="lock-open">HTTP lisible en clair · ping vers Serveur : 100 % de pertes</text>
+<text id="m-enc" x="330" y="420" text-anchor="middle" style="fill:#c4b5fd;font-size:14px;font-weight:400;opacity:0" data-icon="lock">Wireshark ne voit que de l&#x27;UDP 1194 chiffré</text>
+<text id="m-cert" x="330" y="420" text-anchor="middle" style="fill:#fde68a;font-size:14px;font-weight:400;opacity:0" data-icon="file-badge">client2.crt signé par la CA, envoyé avec ca.crt, client2.key, client2.conf</text>
+<text id="m-lim" x="330" y="420" text-anchor="middle" style="fill:#fca5a5;font-size:14px;font-weight:400;opacity:0" data-icon="triangle-alert">après Secure, le trafic vers Serveur repart en clair</text>
+    <g id="dots"></g>
+   </svg>
+  </div>
+  <div class="btns">
+<button data-s="pki"><svg class='ic' viewBox='0 0 24 24'><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></svg>Créer un client (PKI)</button>
+<button data-s="before"><svg class='ic' viewBox='0 0 24 24'><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></svg>Sans VPN</button>
+<button data-s="after"><svg class='ic' viewBox='0 0 24 24'><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></svg>Avec VPN</button>
+<button data-s="limit"><svg class='ic' viewBox='0 0 24 24'><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></svg>Ce que le VPN ne protège pas</button>
+  </div>
+  <div class="narr" id="narr">Choisis un scénario, ou clique sur un composant du schéma.</div>
+ </div>
+ <aside id="panel">
+  <span class="tag">Projet</span>
+  <h2>VPN OpenVPN avec PKI</h2>
+  <p>Un client distant rejoint un réseau interne à travers un tunnel chiffré. Chaque machine prouve son identité avec un certificat signé par notre propre autorité de certification (PKI).</p>
+  <ul><li>PKI easy-rsa : CA, serveur, clients</li><li>Serveur OpenVPN en mode routé (tun)</li><li>Script nouveau-client.sh</li><li>Démo : avant / après VPN, et la limite</li></ul>
+ </aside>
+</div>
+<footer>TP Sécurité des échanges · ESEO Angers · 5ᵉ année Cloud, Systèmes &amp; Sécurité · <a href="https://github.com/As-haend/tp-openvpn-pki">code source</a></footer>
+<script>
+const info={"cli": {"tag": "Client", "t": "VM Client (Debian 12)", "p": "Le client reçoit 4 fichiers : le certificat de la CA, son certificat, sa clé privée et sa configuration. Une fois connecté, il obtient une adresse 10.8.0.x sur l'interface tun0 et la route vers le réseau interne.", "code": "client\ndev tun\nproto udp\nremote <IP_Secure> 1194\nca ca.crt\ncert client2.crt\nkey client2.key\nremote-cert-tls server"}, "sniff": {"tag": "Attaque", "t": "Écoute réseau", "p": "Sans VPN, Wireshark lit le HTTP en clair. Avec le VPN, il ne voit plus que des paquets UDP 1194 dont le contenu est chiffré."}, "secure": {"tag": "Serveur VPN", "t": "Secure", "p": "OpenVPN écoute en UDP 1194, en mode routé (tun). La PKI easy-rsa signe un certificat par client : on peut en révoquer un sans toucher aux autres. La passphrase de la CA empêche de signer de faux certificats.", "code": "./easyrsa init-pki\n./easyrsa build-ca\n./easyrsa gen-req serveur nopass\n./easyrsa sign-req server serveur\n./easyrsa gen-req client1 nopass\n./easyrsa sign-req client client1"}, "serveur": {"tag": "Cible", "t": "Serveur interne", "p": "Sur le réseau privé : sans VPN, le client ne peut pas l'atteindre. Avec le VPN, il le joint directement (TTL 63 : un seul routeur traversé, Secure)."}};
+const SCEN={"pki": [{"show": "secure", "say": "1/3 · <code>./nouveau-client.sh client2</code> : génère la clé et la demande de certificat de client2.", "wait": 1300}, {"say": "2/3 · La CA signe la demande : le certificat de client2 est émis (la passphrase de la CA est demandée).", "wait": 1300}, {"say": "3/3 · Les 4 fichiers sont envoyés à la VM Client par scp.", "fade": [["p-cert", 0.6]], "go": "p-cert", "color": "#fbbf24", "ms": 1500}, {"fade": [["m-cert", 1]], "wait": 2200}], "before": [{"show": "sniff", "say": "1/2 · <code>curl</code> vers Secure : la page arrive… et Wireshark la lit en clair.", "fade": [["p-sniff", 0.6]], "go": "p-http", "color": "#f87171"}, {"say": "2/2 · <code>ping</code> vers Serveur : 100 % de pertes, le réseau interne est inaccessible.", "fade": [["p-ping", 0.6], ["m-clear", 1]], "go": "p-ping", "color": "#f87171", "ms": 1300, "wait": 2000}], "after": [{"show": "cli", "say": "1/3 · Le client se connecte : échange TLS, chaque côté vérifie le certificat de l'autre.", "go": "p-vpn", "color": "#a78bfa"}, {"show": "secure", "say": "2/3 · Le client reçoit 10.8.0.x sur tun0 et la route vers 192.168.56.0/24.", "wait": 1200}, {"show": "serveur", "say": "3/3 · Le ping et le site interne répondent. Wireshark ne voit que de l'UDP 1194 chiffré.", "par": [{"go": "p-vpn", "color": "#a78bfa"}, {"go": "p-in", "color": "#5eead4", "ms": 1300}], "fade": [["m-enc", 1]], "wait": 2000}], "limit": [{"show": "serveur", "say": "Le tunnel s'arrête à Secure. Entre Secure et Serveur, le HTTP circule à nouveau en clair : le VPN protège le trajet, pas le service lui-même.", "go": "p-in", "color": "#f87171", "fade": [["m-lim", 1]], "wait": 2600}]};
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const narr=$('#narr'), panel=$('#panel'), dots=$('#dots');
+function show(k){$$('.node').forEach(n=>n.classList.toggle('sel',n.dataset.k===k));const d=info[k];if(!d)return;
+ panel.innerHTML=`<span class="tag">${d.tag}</span><h2>${d.t}</h2><p>${d.p}</p>${d.ul&&d.ul.length?'<ul>'+d.ul.map(x=>'<li>'+x+'</li>').join('')+'</ul>':''}${d.code?'<pre>'+d.code.replace(/</g,'&lt;')+'</pre>':''}`;}
+$$('.node').forEach(n=>n.addEventListener('click',()=>show(n.dataset.k)));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function travel(pathId,color,rev=false,ms=900){const p=$('#'+pathId);if(!p)return;const L=p.getTotalLength();const c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('r',7);c.setAttribute('fill',color);c.setAttribute('filter','url(#glow)');dots.appendChild(c);const t0=performance.now();
+ await new Promise(res=>{function f(t){let k=Math.min((t-t0)/ms,1);const pt=p.getPointAtLength((rev?1-k:k)*L);c.setAttribute('cx',pt.x);c.setAttribute('cy',pt.y);k<1?requestAnimationFrame(f):res()}requestAnimationFrame(f)});c.remove();}
+function el(id){return document.getElementById(id)||document.getElementById('n-'+id)}
+function fade(id,v){const e=el(id);if(!e)return;e.style.transition='opacity .5s';e.style.opacity=v}
+function off(k,v){$$(`.node[data-k="${k}"]`).forEach(n=>n.classList.toggle('off',v))}
+const touched=new Set();
+async function run(st){
+ if(st.say!==undefined) narr.innerHTML=st.say;
+ if(st.show) show(st.show);
+ if(st.panel) panel.innerHTML=st.panel;
+ if(st.off) st.off.forEach(k=>{off(k,1);touched.add('o:'+k)});
+ if(st.on) st.on.forEach(k=>off(k,0));
+ if(st.fade) st.fade.forEach(([id,v])=>{fade(id,v);if(v)touched.add('f:'+id)});
+ if(st.stroke){const e=el(st.stroke[0]);if(e){if(!e.dataset.s0)e.dataset.s0=e.getAttribute('stroke');e.setAttribute('stroke',st.stroke[1]);touched.add('s:'+st.stroke[0])}}
+ if(st.go) await travel(st.go,st.color||'#38bdf8',st.rev,st.ms||900);
+ if(st.par) await Promise.all(st.par.map(g=>travel(g.go,g.color||'#38bdf8',g.rev,g.ms||900)));
+ await sleep(st.wait!==undefined?st.wait:500);
+}
+function reset(){touched.forEach(t=>{const [k,v]=[t.slice(0,1),t.slice(2)];if(k==='o')off(v,0);if(k==='f')fade(v,0);if(k==='s'){const e=el(v);if(e&&e.dataset.s0)e.setAttribute('stroke',e.dataset.s0)}});touched.clear();}
+let busy=false;
+$$('button[data-s]').forEach(b=>b.addEventListener('click',async()=>{if(busy)return;busy=true;$$('button[data-s]').forEach(x=>{x.disabled=x!==b;x.classList.toggle('on',x===b)});
+ try{for(const st of SCEN[b.dataset.s])await run(st);await sleep(900);reset();}finally{busy=false;$$('button[data-s]').forEach(x=>{x.disabled=false;x.classList.remove('on')})}}));
+</script>
+<script>(()=>{const I={"file-badge": "<path d=\"M13 22h5a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v3.3\" /> <path d=\"M14 2v5a1 1 0 0 0 1 1h5\" /> <path d=\"m7.69 16.479 1.29 4.88a.5.5 0 0 1-.698.591l-1.843-.849a1 1 0 0 0-.879.001l-1.846.85a.5.5 0 0 1-.692-.593l1.29-4.88\" /> <circle cx=\"6\" cy=\"14\" r=\"3\" />", "lock": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\" /> <path d=\"M7 11V7a5 5 0 0 1 10 0v4\" />", "lock-open": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\" /> <path d=\"M7 11V7a5 5 0 0 1 9.9-1\" />", "triangle-alert": "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\" /> <path d=\"M12 9v4\" /> <path d=\"M12 17h.01\" />"};const NS='http://www.w3.org/2000/svg';
+document.querySelectorAll('text[data-icon]').forEach(t=>{const b=t.getBBox(),s=Math.max(13,b.height*.95);
+const g=document.createElementNS(NS,'g');if(t.id){g.id=t.id;t.removeAttribute('id');}
+g.style.opacity=t.style.opacity;t.style.opacity=1;t.parentNode.insertBefore(g,t);
+const i=document.createElementNS(NS,'g');i.setAttribute('transform',`translate(${b.x-s-5},${b.y+(b.height-s)/2}) scale(${s/24})`);
+i.setAttribute('fill','none');i.setAttribute('stroke',getComputedStyle(t).fill);i.setAttribute('stroke-width','2.2');
+i.setAttribute('stroke-linecap','round');i.setAttribute('stroke-linejoin','round');i.innerHTML=I[t.dataset.icon];g.append(i,t);});})();</script></body>
+</html>
